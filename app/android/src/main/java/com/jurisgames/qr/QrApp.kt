@@ -191,7 +191,7 @@ fun QrApp(env: Env, start: Screen = Screen.Home, startNote: String? = null) {
                         is Screen.Result -> tr("What the code says")
                         is Screen.Make -> tr("Make a code")
                         is Screen.History -> tr("History")
-                    })
+                    }, modifier = Modifier.testTag("title"))
                 },
                 navigationIcon = {
                     // glyph buttons say what they are to a screen reader (U-Q13, APP-RULES 167)
