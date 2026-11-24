@@ -81,10 +81,19 @@ class MainActivity : ComponentActivity() {
             runOnUiThread { if (!isDestroyed) cb?.invoke(text) }
         }
     }
+    /** APP-RULE 226: the bytes waiting for the "Save as" picker, also on disk: Android may close the app meanwhile. */
+    private val pendingFile get() = File(filesDir, "pending-save")
+
     private val saver = registerForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri ->
-        val (bytes, done) = pendingSave ?: return@registerForActivityResult
+        val waiting = pendingSave
+        val bytes = waiting?.first ?: pendingFile.takeIf { it.exists() }?.let { runCatching { it.readBytes() }.getOrNull() }
         pendingSave = null
-        done(uri != null && runCatching { contentResolver.openOutputStream(uri)?.use { it.write(bytes) } != null }.getOrDefault(false))
+        pendingFile.delete()
+        if (uri == null) { waiting?.second?.invoke(false); return@registerForActivityResult }
+        val ok = bytes != null && runCatching { contentResolver.openOutputStream(uri, "wt")!!.use { it.write(bytes) } }.isSuccess
+        if (!ok) runCatching { android.provider.DocumentsContract.deleteDocument(contentResolver, uri) } // never an empty file
+        // after Android closed the app while the picker was open nobody waits for the answer: say it here
+        waiting?.second?.invoke(ok) ?: android.widget.Toast.makeText(this, if (ok) tr("Saved") else tr("Couldn't save it"), android.widget.Toast.LENGTH_LONG).show()
     }
 
     private fun load(uri: Uri): Bitmap? = loadPicture(this, uri)
@@ -110,7 +119,7 @@ class MainActivity : ComponentActivity() {
             version = version,
             scan = { cb -> onScanned = cb; scanner.launch(Intent(this, ScanActivity::class.java)) },
             pickPicture = { cb -> onPicture = cb; picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-            saveFile = { name, _, bytes, done -> pendingSave = bytes to done; saver.launch(name) },
+            saveFile = { name, _, bytes, done -> pendingSave = bytes to done; runCatching { pendingFile.writeBytes(bytes) }; saver.launch(name) },
             openText = { cb -> onText = cb; opener.launch(arrayOf("text/plain", "text/csv", "text/comma-separated-values", "application/octet-stream")) },
             cameraRefused = cameraRefused,
             allowCamera = ::allowCamera,
