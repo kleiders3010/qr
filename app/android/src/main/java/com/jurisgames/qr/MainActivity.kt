@@ -91,7 +91,8 @@ class MainActivity : ComponentActivity() {
         pendingFile.delete()
         if (uri == null) { waiting?.second?.invoke(false); return@registerForActivityResult }
         val ok = bytes != null && runCatching { contentResolver.openOutputStream(uri, "wt")!!.use { it.write(bytes) } }.isSuccess
-        if (!ok) runCatching { android.provider.DocumentsContract.deleteDocument(contentResolver, uri) } // never an empty file
+        // never an empty file (APP-RULE 226), but never someone's older file either: only one we began writing or an empty one (S4-3)
+        if (!ok && (bytes != null || runCatching { contentResolver.openAssetFileDescriptor(uri, "r")!!.use { it.length == 0L } }.getOrDefault(false))) runCatching { android.provider.DocumentsContract.deleteDocument(contentResolver, uri) }
         // after Android closed the app while the picker was open nobody waits for the answer: say it here
         waiting?.second?.invoke(ok) ?: android.widget.Toast.makeText(this, if (ok) tr("Saved") else tr("Couldn't save it"), android.widget.Toast.LENGTH_LONG).show()
     }
