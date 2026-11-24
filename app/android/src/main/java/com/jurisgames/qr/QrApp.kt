@@ -818,7 +818,7 @@ private fun HistoryScreen(env: Env, version: Int, onChanged: () -> Unit, onOpen:
                 env.openText { text ->
                     if (text == null) return@openText
                     val n = env.history.restoreFrom(text)
-                    note(if (n == null) tr("That file isn't a QR history backup.") else tr("Restored: {n} added", "n" to n))
+                    note(if (n == null) tr("That file isn't a QR history backup.") else if (n == 1) tr("Restored: 1 added") else tr("Restored: {n} added", "n" to n))
                     onChanged()
                 }
             }, modifier = Modifier.testTag("restore")) { Text(tr("Restore from a backup")) }

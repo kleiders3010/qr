@@ -89,6 +89,13 @@ class MainActivity : ComponentActivity() {
 
     private fun load(uri: Uri): Bitmap? = loadPicture(this, uri)
 
+    // APP-RULES 216: the activity keeps running through rotation and dark mode (configChanges in the manifest), so the
+    // bars' colours are set again here instead of by a fresh start
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        enableEdgeToEdge()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
