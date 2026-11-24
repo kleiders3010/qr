@@ -805,14 +805,14 @@ private fun HistoryScreen(env: Env, version: Int, onChanged: () -> Unit, onOpen:
         OutlinedTextField(q, { q = it }, label = { Text(tr("Search")) }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("search"))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 6.dp)) {
             OutlinedButton(enabled = list.isNotEmpty(), onClick = {
-                env.saveFile("qr-history.csv", "text/csv", env.history.csv().toByteArray()) { ok -> note(if (ok) tr("Saved") else tr("Couldn't save it")) }
+                env.saveFile("QR history ${java.time.LocalDate.now()}.csv", "text/csv", env.history.csv().toByteArray()) { ok -> note(if (ok) tr("Saved") else tr("Couldn't save it")) }
             }, modifier = Modifier.testTag("exportCsv")) { Text(tr("Save as a spreadsheet")) }
             TextButton(enabled = env.history.all().isNotEmpty(), onClick = { confirmClear = true }, modifier = Modifier.testTag("clear")) { Text(tr("Clear all")) }
         }
         // U-Q25: a backup file this app reads back (the phone's own backup stays off: the history holds Wi-Fi passwords)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(enabled = env.history.all().isNotEmpty(), onClick = {
-                env.saveFile("qr-history-backup.txt", "text/plain", env.history.backup().toByteArray()) { ok -> note(if (ok) tr("Backup saved") else tr("Couldn't save it")) }
+                env.saveFile("QR backup ${java.time.LocalDate.now()}.txt", "text/plain", env.history.backup().toByteArray()) { ok -> note(if (ok) tr("Backup saved") else tr("Couldn't save it")) }
             }, modifier = Modifier.testTag("backup")) { Text(tr("Save a backup")) }
             OutlinedButton(onClick = {
                 env.openText { text ->
