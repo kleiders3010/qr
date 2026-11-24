@@ -98,7 +98,6 @@ val ES: Map<String, String> = mapOf(
     "Web address" to "Dirección web", "Network name" to "Nombre de la red",
     "Password (empty for an open network)" to "Contraseña (vacía para una red abierta)", "Hidden network" to "Red oculta",
     "How many hours" to "Cuántas horas", "Phone number" to "Número de teléfono", "Email address" to "Dirección de email",
-    "Colors" to "Colores",
     "The squares must be darker than the background, or many cameras won't read it." to
         "Los cuadraditos tienen que ser más oscuros que el fondo, o muchas cámaras no lo van a leer.",
     "These colors are too close. Pick a darker color or a lighter background." to "Estos colores se parecen demasiado. Elegí un color más oscuro o un fondo más claro.",
