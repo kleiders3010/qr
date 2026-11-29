@@ -141,4 +141,12 @@ class UxTest {
             assertEquals(s, ScreenSaver.restore(saved))
         }
     }
+
+    /** APP-RULE 265: the make screen's Save says what it did under its buttons, not in a snackbar over Share / Save as SVG. */
+    @Test fun savingACodeSaysItOnTheScreen() {
+        val src = File("src/main/java/com/jurisgames/qr/QrApp.kt").readText()
+        val make = src.substring(src.indexOf("testTag(\"savePng\")") - 2500, src.indexOf("testTag(\"saveSvg\")") + 300)
+        assertFalse("a save on the make screen goes to a snackbar again", make.contains("note("))
+        assertTrue(src.contains("testTag(\"savedNote\")"))
+    }
 }

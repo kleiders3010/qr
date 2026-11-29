@@ -517,6 +517,8 @@ private fun MakeScreen(env: Env, note: (String) -> Unit, onMade: () -> Unit, fro
     var pickDate by remember { mutableStateOf(false) }
     var pickTime by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
+    // what the last Save did, under the buttons (APP-RULE 265: a snackbar here sat over Share / Save as SVG)
+    var savedNote by remember { mutableStateOf<String?>(null) }
     fun v(k: String) = f[k] ?: ""
     val content: String = makeContent(kind, f, security, hidden)
     val bytes = content.toByteArray().size
@@ -627,13 +629,13 @@ private fun MakeScreen(env: Env, note: (String) -> Unit, onMade: () -> Unit, fro
                                 scope.launch {
                                     val ok = b?.let { withContext(Dispatchers.IO) { Actions.savePicture(ctx, it, name) } } ?: false
                                     if (ok) { env.history.add(content, kind, "QR_CODE", made = true); onMade() }
-                                    note(if (ok) tr("Saved to Pictures/QR") else tr("Couldn't save it"))
+                                    savedNote = if (ok) tr("Saved to Pictures/QR") else tr("Couldn't save it")
                                 }
                             } else {
                                 // Android 8-9: Pictures needs a storage permission we don't ask for; the system's save dialog doesn't.
                                 env.saveFile("$name.png", "image/png", Actions.png(b ?: image)) { ok ->
                                     if (ok) { env.history.add(content, kind, "QR_CODE", made = true); onMade() }
-                                    note(if (ok) tr("Saved") else tr("Couldn't save it"))
+                                    savedNote = if (ok) tr("Saved") else tr("Couldn't save it")
                                 }
                             }
                         }
@@ -643,9 +645,12 @@ private fun MakeScreen(env: Env, note: (String) -> Unit, onMade: () -> Unit, fro
                     }, modifier = Modifier.testTag("sharePng")) { Text(tr("Share")) }
                     OutlinedButton(enabled = reads, onClick = {
                         val svg = Codes.svg(Codes.matrix(content, logo != null), fg, bg, logo?.let { Actions.png(it) })
-                        env.saveFile("$name.svg", "image/svg+xml", svg.toByteArray()) { ok -> note(if (ok) tr("Saved") else tr("Couldn't save it")) }
+                        env.saveFile("$name.svg", "image/svg+xml", svg.toByteArray()) { ok -> savedNote = if (ok) tr("Saved") else tr("Couldn't save it") }
                     }, modifier = Modifier.testTag("saveSvg")) { Text(tr("Save as SVG")) }
                 }
+                savedNote?.let { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("savedNote")) }
+                // a changed code is a new picture: the last save's line goes
+                LaunchedEffect(content) { savedNote = null }
                 Text(tr("Codes made here never expire and don't go through any server: what you typed is inside the picture."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             else -> Text(tr("Making the code…"), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("making"))
