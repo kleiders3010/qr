@@ -125,6 +125,12 @@ class MainActivity : ComponentActivity() {
             cameraRefused = cameraRefused,
             allowCamera = ::allowCamera,
         )
+        // APP-RULES 284 (Cambia U-C3 sweep): Back with no step left inside the app sends it to the background instead
+        // of finishing it (Android 9-11 dropped what was on screen). Added before setContent, so the screens'
+        // BackHandlers (added later) still go first.
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() { moveTaskToBack(true) }
+        })
         setContent {
             QrTheme {
                 val (screen, note) = start.value
