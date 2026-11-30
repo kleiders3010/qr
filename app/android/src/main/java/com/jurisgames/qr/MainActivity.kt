@@ -60,7 +60,18 @@ class MainActivity : ComponentActivity() {
     // Q2-5: a picked picture is decoded off the main thread (a huge one would freeze the app).
     private val picker = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         val cb = onPicture
-        if (uri == null) cb?.invoke(null) else thread(name = "picked-picture") { val b = load(uri); runOnUiThread { if (!isDestroyed) cb?.invoke(b) } }
+        onPicture = null
+        if (uri == null) cb?.invoke(null)
+        else if (cb != null) thread(name = "picked-picture") { val b = load(uri); runOnUiThread { if (!isDestroyed) cb(b) } }
+        // APP-RULES 285: nobody waiting = Android recreated the app while the picker was open. A code in the picture opens
+        // like a scan (kept in the history); a picture without one was a logo for the code being made, which went with it.
+        else thread(name = "picked-picture") {
+            val f = load(uri)?.let { Decode.fromBitmap(it) }
+            if (f != null) runOnUiThread {
+                history.add(f.text, Payload.of(f.text, f.format).kind, f.format.name, made = false)
+                start.value = Screen.Result(f.text, f.format) to null
+            }
+        }
     }
     // U-Q25: a backup to restore, read off the main thread and never more than the history could hold (8 MB)
     private var onText: ((String?) -> Unit)? = null
@@ -78,7 +89,15 @@ class MainActivity : ComponentActivity() {
                     if (out.size() > History.MAX_IMPORT_CHARS) "" else out.toString("UTF-8")
                 }
             }.getOrNull()
-            runOnUiThread { if (!isDestroyed) cb?.invoke(text) }
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                if (cb != null) cb(text)
+                // APP-RULES 285: the answer came to a fresh start: the restore still happens and says what it did
+                else if (text != null) {
+                    val n = history.restoreFrom(text)
+                    android.widget.Toast.makeText(this, if (n == null) tr("That file isn't a QR history backup.") else if (n == 1) tr("Restored: 1 added") else tr("Restored: {n} added", "n" to n), android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
         }
     }
     /** APP-RULE 226: the bytes waiting for the "Save as" picker, also on disk: Android may close the app meanwhile. */
