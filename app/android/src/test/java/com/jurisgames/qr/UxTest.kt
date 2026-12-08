@@ -173,4 +173,16 @@ class UxTest {
         val src = File("src/main/java/com/jurisgames/qr/QrApp.kt").readText()
         assertFalse("the make screen names its files by the clock's seconds again", src.contains("\"qr-\" +"))
     }
+
+    /** APP-RULES 164: hours that can't be read are flagged under the field (they were quietly made 1 hour). */
+    @Test fun unreadableHoursAreSaid() {
+        for (ok in listOf("", " ", "2", "1.5", "1,5", " 3 ", "0", "720")) assertTrue("'$ok' should read", hoursReadable(ok))
+        for (bad in listOf("two", "1h", "-1", "721", "NaN", "1..5")) assertFalse("'$bad' should be flagged", hoursReadable(bad))
+        val src = File("src/main/java/com/jurisgames/qr/QrApp.kt").readText()
+        assertTrue(src.contains("testTag(\"hoursProblem\")"))
+        // " 3 " is three hours, not the 1-hour fallback
+        val three = eventContent("Party", "2026-12-15", "20:00", " 3 ", "", "")
+        val one = eventContent("Party", "2026-12-15", "20:00", "", "", "")
+        assertTrue(three != one)
+    }
 }

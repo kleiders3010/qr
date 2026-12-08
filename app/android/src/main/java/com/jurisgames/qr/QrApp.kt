@@ -588,7 +588,11 @@ private fun MakeScreen(env: Env, note: (String) -> Unit, onMade: () -> Unit, fro
                 if (v("time").isNotEmpty()) OutlinedButton(onClick = { pickTime = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("pickTime")) {
                     Text(tr("Time: {t}", "t" to shownTime(v("time"))))
                 }
-                field("hours", tr("How many hours"), KeyboardType.Decimal); field("where", tr("Where")); field("details", tr("Details"), lines = 2)
+                field("hours", tr("How many hours"), KeyboardType.Decimal)
+                // APP-RULES 164: hours that can't be read are said under the field, never quietly made 1 hour
+                if (!hoursReadable(v("hours"))) Text(tr("Write the hours as a number from 0 to 720 (1.5 is an hour and a half). Until then the event lasts 1 hour."),
+                    color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("hoursProblem"))
+                field("where", tr("Where")); field("details", tr("Details"), lines = 2)
             }
             "phone" -> field("number", tr("Phone number"), KeyboardType.Phone)
             "sms" -> { field("number", tr("Phone number"), KeyboardType.Phone); field("message", tr("Message"), lines = 2) }
@@ -750,6 +754,10 @@ fun makeContent(kind: String, f: Map<String, String>, security: String, hidden: 
     }
 }
 
+/** An event's "How many hours" as typed: empty (1 hour) or a number from 0 to 720, with a dot or a comma. */
+fun hoursReadable(hours: String): Boolean =
+    hours.isBlank() || hours.trim().replace(',', '.').toDoubleOrNull()?.let { it in 0.0..720.0 } == true
+
 fun eventContent(title: String, date: String, time: String, hours: String, where: String, details: String): String {
     if (title.isBlank()) return ""
     val d = Regex("""^\s*(\d{4})-(\d{1,2})-(\d{1,2})\s*$""").find(date) ?: return ""
@@ -761,7 +769,7 @@ fun eventContent(title: String, date: String, time: String, hours: String, where
     val allDay = t == null
     if (t != null) { cal.set(java.util.Calendar.HOUR_OF_DAY, t.groupValues[1].toInt()); cal.set(java.util.Calendar.MINUTE, t.groupValues[2].toInt()) }
     val start = runCatching { cal.timeInMillis }.getOrNull() ?: return ""
-    val len = ((hours.replace(',', '.').toDoubleOrNull() ?: 1.0).coerceIn(0.0, 24.0 * 30) * 3_600_000).toLong()
+    val len = ((hours.trim().replace(',', '.').toDoubleOrNull()?.takeIf { hoursReadable(hours) } ?: 1.0).coerceIn(0.0, 24.0 * 30) * 3_600_000).toLong()
     return Content.event(title, start, if (allDay) start + 86_400_000L else start + len, allDay, where, details)
 }
 
