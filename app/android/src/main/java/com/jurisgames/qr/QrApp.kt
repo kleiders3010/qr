@@ -859,10 +859,11 @@ private fun HistoryScreen(env: Env, version: Int, onChanged: () -> Unit, onOpen:
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FeedbackDialog(env: Env, onSent: () -> Unit, onClose: () -> Unit) {
-    var kind by remember { mutableStateOf("bug") }
-    var message by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
-    var include by remember { mutableStateOf(true) }
+    // what was typed survives Android ending the app behind another one (APP-RULES 148): the dialog itself reopens
+    var kind by rememberSaveable { mutableStateOf("bug") }
+    var message by rememberSaveable { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf("") }
+    var include by rememberSaveable { mutableStateOf(true) }
     var preview by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }

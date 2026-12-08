@@ -149,4 +149,12 @@ class UxTest {
         assertFalse("a save on the make screen goes to a snackbar again", make.contains("note("))
         assertTrue(src.contains("testTag(\"savedNote\")"))
     }
+
+    /** APP-RULES 148: a feedback message being written survives Android recreating the app (the dialog reopens with it). */
+    @Test fun feedbackTextSurvivesARestart() {
+        val src = File("src/main/java/com/jurisgames/qr/QrApp.kt").readText()
+        val dialog = src.substring(src.indexOf("private fun FeedbackDialog"))
+        for (v in listOf("kind", "message", "email", "include"))
+            assertTrue("feedback $v is lost when Android recreates the app", Regex("""var $v by rememberSaveable""").containsMatchIn(dialog))
+    }
 }
