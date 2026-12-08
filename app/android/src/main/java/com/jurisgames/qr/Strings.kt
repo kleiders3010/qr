@@ -35,6 +35,7 @@ val ES: Map<String, String> = mapOf(
     "All" to "Todos",
     "History is off: codes you scan or make aren't kept." to "El historial está apagado: no se guardan los códigos que escaneás o creás.",
     "Point the camera at a code" to "Apuntá la cámara a un código",
+    CAMERA_DIDNT_OPEN to "La cámara no se abrió: puede que otra app la esté usando, o que este dispositivo no tenga una cámara para esto. Igual podés leer un código desde una imagen.",
     "No code found in this picture." to "No se encontró ningún código en esta imagen.",
     // kinds
     "Link" to "Enlace", "Wi-Fi" to "Wi-Fi", "Contact" to "Contacto", "Event" to "Evento", "Phone" to "Teléfono",

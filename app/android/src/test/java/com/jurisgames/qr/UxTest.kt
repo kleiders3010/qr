@@ -158,6 +158,34 @@ class UxTest {
             assertTrue("feedback $v is lost when Android recreates the app", Regex("""var $v by rememberSaveable""").containsMatchIn(dialog))
     }
 
+    /**
+     * APP-RULES 172: the camera is not required to install, so a tablet with only a front camera (or a camera in use)
+     * reached bindToLifecycle(DEFAULT_BACK_CAMERA), which throws, and the app closed. Now: the back camera, else the
+     * front one, and a camera that doesn't open is said on the camera screen.
+     */
+    @Test fun aCameraThatDoesntOpenIsSaidNotACrash() {
+        assertEquals("back", cameraSide(hasBack = true, hasFront = true)) // pinned: the back camera scans when there is one
+        assertEquals("front", cameraSide(hasBack = false, hasFront = true)) // pinned: front-only devices still scan
+        assertNull(cameraSide(hasBack = false, hasFront = false))
+        val src = File("src/main/java/com/jurisgames/qr/ScanActivity.kt").readText()
+        assertFalse("the scan screen binds the back camera without a fallback again", src.contains("bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA"))
+        val listener = src.substring(src.indexOf("future.addListener"), src.indexOf("private fun bindCamera"))
+        assertTrue("the camera is opened outside a catch", Regex("""runCatching \{\s*val provider = future.get\(\)""").containsMatchIn(listener))
+        assertTrue("a camera that didn't open isn't said", listener.contains("tr(CAMERA_DIDNT_OPEN)"))
+    }
+
+    /** APP-RULES 164: hours that can't be read are flagged under the field (they were quietly made 1 hour). */
+    @Test fun unreadableHoursAreSaid() {
+        for (ok in listOf("", " ", "2", "1.5", "1,5", " 3 ", "0", "720")) assertTrue("'$ok' should read", hoursReadable(ok))
+        for (bad in listOf("two", "1h", "-1", "721", "NaN", "1..5")) assertFalse("'$bad' should be flagged", hoursReadable(bad))
+        val src = File("src/main/java/com/jurisgames/qr/QrApp.kt").readText()
+        assertTrue(src.contains("testTag(\"hoursProblem\")"))
+        // " 3 " is three hours, not the 1-hour fallback
+        val three = eventContent("Party", "2026-12-15", "20:00", " 3 ", "", "")
+        val one = eventContent("Party", "2026-12-15", "20:00", "", "", "")
+        assertTrue(three != one)
+    }
+
     /** APP-RULES 220: a saved code picture is named with nouns and the date, in the app's language, not "qr-<seconds>". */
     @Test fun savedCodesAreNamedWithTheDate() {
         val at = java.util.Calendar.getInstance().apply { clear(); set(2026, 11, 8, 10, 15, 30) }.time
@@ -172,17 +200,5 @@ class UxTest {
         } finally { Lang.spanish = before }
         val src = File("src/main/java/com/jurisgames/qr/QrApp.kt").readText()
         assertFalse("the make screen names its files by the clock's seconds again", src.contains("\"qr-\" +"))
-    }
-
-    /** APP-RULES 164: hours that can't be read are flagged under the field (they were quietly made 1 hour). */
-    @Test fun unreadableHoursAreSaid() {
-        for (ok in listOf("", " ", "2", "1.5", "1,5", " 3 ", "0", "720")) assertTrue("'$ok' should read", hoursReadable(ok))
-        for (bad in listOf("two", "1h", "-1", "721", "NaN", "1..5")) assertFalse("'$bad' should be flagged", hoursReadable(bad))
-        val src = File("src/main/java/com/jurisgames/qr/QrApp.kt").readText()
-        assertTrue(src.contains("testTag(\"hoursProblem\")"))
-        // " 3 " is three hours, not the 1-hour fallback
-        val three = eventContent("Party", "2026-12-15", "20:00", " 3 ", "", "")
-        val one = eventContent("Party", "2026-12-15", "20:00", "", "", "")
-        assertTrue(three != one)
     }
 }

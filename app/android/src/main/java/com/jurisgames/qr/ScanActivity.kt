@@ -77,6 +77,16 @@ object Decode {
     }
 }
 
+/** What the camera screen says when no camera opened (APP-RULES 172): which device, why, and the way on. */
+const val CAMERA_DIDNT_OPEN = "The camera didn't open: another app may be using it, or this device has no camera for it. You can still read a code from a picture."
+
+/** Which camera scans: the back one, else the front one (tablets, Chromebooks), else none ("back" / "front" / null). */
+fun cameraSide(hasBack: Boolean, hasFront: Boolean): String? = when {
+    hasBack -> "back"
+    hasFront -> "front"
+    else -> null
+}
+
 /** The camera screen: preview, and the first code it reads goes back (the camera is asked for only here). */
 class ScanActivity : ComponentActivity() {
     private val analysis = Executors.newSingleThreadExecutor()
@@ -151,25 +161,21 @@ class ScanActivity : ComponentActivity() {
         })
         val future = ProcessCameraProvider.getInstance(this)
         future.addListener({
-            val provider = future.get()
-            val preview = Preview.Builder().build().also { it.surfaceProvider = view.surfaceProvider }
-            val reader = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
-            reader.setAnalyzer(analysis) { frame ->
-                val plane = frame.planes[0]
-                val bytes = ByteArray(plane.buffer.remaining()).also { plane.buffer.get(it) }
-                val turned = frame.imageInfo.rotationDegrees % 180 != 0
-                // every other frame is read turned a quarter when the phone is upright (U-Q2): 2D codes read either way,
-                // product barcodes only along the rows
-                val found = when {
-                    done -> null
-                    turned && frames++ % 2 == 1 -> Decode.fromLuminance(Decode.rotated(bytes, plane.rowStride, frame.width, frame.height), frame.height, frame.height, frame.width)
-                    else -> Decode.fromLuminance(bytes, plane.rowStride, frame.width, frame.height)
-                }
-                frame.close()
-                if (found != null && !done) runOnUiThread { if (!done) give(found) }
+            if (isFinishing || isDestroyed) return@addListener
+            // APP-RULES 172: a camera that doesn't open (in use, broken, or a tablet with only a front camera: the
+            // camera isn't required to install) is said on this screen, never a crash; a picture still works
+            val bound = runCatching {
+                val provider = future.get()
+                val side = cameraSide(
+                    runCatching { provider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA) }.getOrDefault(false),
+                    runCatching { provider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA) }.getOrDefault(false),
+                ) ?: error("no camera")
+                bindCamera(provider, view, if (side == "back") CameraSelector.DEFAULT_BACK_CAMERA else CameraSelector.DEFAULT_FRONT_CAMERA)
             }
-            provider.unbindAll()
-            val camera = provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, preview, reader)
+            val camera = bound.getOrNull() ?: run {
+                hint.text = tr(CAMERA_DIDNT_OPEN)
+                return@addListener
+            }
             if (camera.cameraInfo.hasFlashUnit()) {
                 var on = false
                 torch.visibility = android.view.View.VISIBLE
@@ -180,6 +186,27 @@ class ScanActivity : ComponentActivity() {
                 }
             }
         }, ContextCompat.getMainExecutor(this))
+    }
+
+    private fun bindCamera(provider: ProcessCameraProvider, view: PreviewView, selector: CameraSelector): androidx.camera.core.Camera {
+        val preview = Preview.Builder().build().also { it.surfaceProvider = view.surfaceProvider }
+        val reader = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
+        reader.setAnalyzer(analysis) { frame ->
+            val plane = frame.planes[0]
+            val bytes = ByteArray(plane.buffer.remaining()).also { plane.buffer.get(it) }
+            val turned = frame.imageInfo.rotationDegrees % 180 != 0
+            // every other frame is read turned a quarter when the phone is upright (U-Q2): 2D codes read either way,
+            // product barcodes only along the rows
+            val found = when {
+                done -> null
+                turned && frames++ % 2 == 1 -> Decode.fromLuminance(Decode.rotated(bytes, plane.rowStride, frame.width, frame.height), frame.height, frame.height, frame.width)
+                else -> Decode.fromLuminance(bytes, plane.rowStride, frame.width, frame.height)
+            }
+            frame.close()
+            if (found != null && !done) runOnUiThread { if (!done) give(found) }
+        }
+        provider.unbindAll()
+        return provider.bindToLifecycle(this, selector, preview, reader)
     }
 
     override fun onDestroy() {
