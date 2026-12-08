@@ -621,7 +621,7 @@ private fun MakeScreen(env: Env, note: (String) -> Unit, onMade: () -> Unit, fro
                 else Text("⚠ " + tr("This code didn't read back. Try other colors, a smaller picture, or less text."), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("noRead"))
                 // U-Q28: what's inside a Wi-Fi code, without showing the password
                 if (kind == "wifi" && fresh) Text(tr("Network: {n} · Password: {c} characters", "n" to v("ssid"), "c" to v("password").length), style = MaterialTheme.typography.bodySmall)
-                val name = "qr-" + System.currentTimeMillis() / 1000
+                val name = codeFileName()
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(enabled = reads && !saving, onClick = {
                         withFull { b ->
@@ -675,6 +675,13 @@ private fun MakeScreen(env: Env, note: (String) -> Unit, onMade: () -> Unit, fro
         )
     }
 }
+
+/**
+ * A saved or shared code's file name: nouns and the moment, in the person's language (APP-RULES 220), e.g.
+ * "QR code 2026-12-08 10.15.30" / "Código QR 2026-12-08 10.15.30", never "qr-1765199730" nobody can read.
+ */
+fun codeFileName(now: Date = Date()): String =
+    tr("QR code") + " " + java.text.SimpleDateFormat("yyyy-MM-dd HH.mm.ss", java.util.Locale.ROOT).format(now)
 
 /** One preview of Make: what it was made from, the picture (null when it couldn't be made), whether it reads back. */
 private class Preview(val key: List<Any?>, val image: Bitmap?, val reads: Boolean)

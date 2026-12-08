@@ -157,4 +157,20 @@ class UxTest {
         for (v in listOf("kind", "message", "email", "include"))
             assertTrue("feedback $v is lost when Android recreates the app", Regex("""var $v by rememberSaveable""").containsMatchIn(dialog))
     }
+
+    /** APP-RULES 220: a saved code picture is named with nouns and the date, in the app's language, not "qr-<seconds>". */
+    @Test fun savedCodesAreNamedWithTheDate() {
+        val at = java.util.Calendar.getInstance().apply { clear(); set(2026, 11, 8, 10, 15, 30) }.time
+        val before = Lang.spanish
+        try {
+            for (es in listOf(false, true)) {
+                Lang.spanish = es
+                val n = codeFileName(at)
+                assertTrue("$n: not named in the app's language", n.startsWith(tr("QR code") + " "))
+                assertTrue("$n: no date in it", n.contains("2026-12-08"))
+            }
+        } finally { Lang.spanish = before }
+        val src = File("src/main/java/com/jurisgames/qr/QrApp.kt").readText()
+        assertFalse("the make screen names its files by the clock's seconds again", src.contains("\"qr-\" +"))
+    }
 }
